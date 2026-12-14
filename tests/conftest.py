@@ -155,6 +155,9 @@ sys.modules["chromadb"] = fake_chromadb
 
 @pytest.fixture(autouse=True)
 def isolate_local_state(tmp_path, monkeypatch):
+    import agent_store
+
+    monkeypatch.setattr(agent_store, "DATA_DIR", tmp_path / "agent_data")
     for client in FakePersistentClient.clients.values():
         for collection in client.collections.values():
             collection.clear()

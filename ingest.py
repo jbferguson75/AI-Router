@@ -1,20 +1,15 @@
 import hashlib
 import json
 import os
-import time
 import uuid
 
 from contextlib import contextmanager
 from pathlib import Path
-from zipfile import BadZipFile
 
 import chromadb
 from ollama_client import embed as ollama_embed
 
-from pypdf import PdfReader
-from docx import Document
-from pptx import Presentation
-from openpyxl import load_workbook
+from document_readers import read_docx, read_pdf, read_pptx, read_text, read_xlsx
 from index_status import record_index_status
 from file_lock import acquire_file_lock, release_file_lock
 
@@ -235,179 +230,6 @@ def _remove_missing_documents_unlocked(present_sources):
     save_hash_cache(hash_cache)
 
     return missing_sources
-
-# --------------------------------------------------
-# Document Readers
-# --------------------------------------------------
-
-def read_pdf(path):
-
-    text = ""
-
-    reader = PdfReader(path)
-
-    for page in reader.pages:
-
-        page_text = page.extract_text()
-
-        if page_text:
-
-            text += page_text
-            text += "\n"
-
-    return text
-
-
-def read_text(path):
-
-    with open(
-        path,
-        "r",
-        encoding="utf-8",
-        errors="ignore"
-    ) as f:
-
-        return f.read()
-
-
-def read_docx(path):
-
-    max_attempts = 5
-
-    for attempt in range(max_attempts):
-
-        try:
-
-            doc = Document(path)
-
-            text = []
-
-            for paragraph in doc.paragraphs:
-
-                if paragraph.text.strip():
-
-                    text.append(
-                        paragraph.text
-                    )
-
-            return "\n".join(text)
-
-        except BadZipFile:
-
-            print(
-                f"DOCX not ready "
-                f"(attempt {attempt + 1})"
-            )
-
-            time.sleep(2)
-
-    print(
-        f"Failed to read DOCX: {path}"
-    )
-
-    return None
-
-
-def read_pptx(path):
-
-    max_attempts = 5
-
-    for attempt in range(max_attempts):
-
-        try:
-
-            presentation = Presentation(path)
-
-            text = []
-
-            for slide in presentation.slides:
-
-                for shape in slide.shapes:
-
-                    if hasattr(shape, "text"):
-
-                        value = shape.text.strip()
-
-                        if value:
-
-                            text.append(value)
-
-            return "\n".join(text)
-
-        except BadZipFile:
-
-            print(
-                f"PPTX not ready "
-                f"(attempt {attempt + 1})"
-            )
-
-            time.sleep(2)
-
-    print(
-        f"Failed to read PPTX: {path}"
-    )
-
-    return None
-
-
-def read_xlsx(path):
-
-    max_attempts = 5
-
-    for attempt in range(max_attempts):
-
-        try:
-
-            workbook = load_workbook(
-                path,
-                data_only=True
-            )
-
-            text = []
-
-            for worksheet in workbook.worksheets:
-
-                text.append(
-                    f"Worksheet: "
-                    f"{worksheet.title}"
-                )
-
-                for row in worksheet.iter_rows(
-                    values_only=True
-                ):
-
-                    values = []
-
-                    for cell in row:
-
-                        if cell is not None:
-
-                            values.append(
-                                str(cell)
-                            )
-
-                    if values:
-
-                        text.append(
-                            " | ".join(values)
-                        )
-
-            return "\n".join(text)
-
-        except BadZipFile:
-
-            print(
-                f"XLSX not ready "
-                f"(attempt {attempt + 1})"
-            )
-
-            time.sleep(2)
-
-    print(
-        f"Failed to read XLSX: {path}"
-    )
-
-    return None
 
 # --------------------------------------------------
 # Text Extraction

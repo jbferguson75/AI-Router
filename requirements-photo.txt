@@ -1,0 +1,6 @@
+# Optional dependency for the photo organizer.
+opencv-python-headless==4.14.0.94
+Send2Trash[nativeLib]==2.2.0
+pyexiv2==2.16.1
+geonamescache==3.0.2
+pillow-heif==1.9.0

@@ -6,5 +6,7 @@ chromadb
 ollama
 openai
 python-dotenv
+httpx
+tzdata
 pypdf
 watchdog

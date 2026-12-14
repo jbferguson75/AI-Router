@@ -1,4 +1,4 @@
-"""Run the Streamlit UI and document watcher as one local application."""
+"""Run Streamlit, the document watcher, and the local agent worker."""
 
 from __future__ import annotations
 
@@ -68,10 +68,11 @@ def main():
         return 1
 
     watcher_script = PROJECT_DIR / "watcher.py"
+    worker_script = PROJECT_DIR / "agent_worker.py"
     app_script = PROJECT_DIR / "app.py"
 
-    if not watcher_script.is_file() or not app_script.is_file():
-        print("Could not find watcher.py and app.py beside run_app.py.")
+    if not all(script.is_file() for script in (watcher_script, worker_script, app_script)):
+        print("Could not find watcher.py, agent_worker.py, and app.py beside run_app.py.")
         return 1
 
     signal.signal(signal.SIGINT, request_shutdown)
@@ -81,6 +82,7 @@ def main():
         signal.signal(signal.SIGBREAK, request_shutdown)
 
     watcher = None
+    worker = None
     streamlit = None
     exit_code = 0
 
@@ -96,13 +98,21 @@ def main():
         )
         print("Document watcher started.")
 
+        worker = subprocess.Popen(
+            [sys.executable, str(worker_script)],
+            cwd=PROJECT_DIR,
+            **process_group_options
+        )
+        print("Local agent worker started.")
+
         streamlit = subprocess.Popen(
             [
                 sys.executable,
                 "-m",
                 "streamlit",
                 "run",
-                str(app_script)
+                str(app_script),
+                "--server.address=127.0.0.1"
             ],
             cwd=PROJECT_DIR,
             **process_group_options
@@ -111,12 +121,17 @@ def main():
 
         while not shutdown_requested.wait(0.5):
             watcher_code = watcher.poll()
+            worker_code = worker.poll() if worker is not None else None
             streamlit_code = streamlit.poll()
 
             if watcher_code is not None:
                 print(f"Document watcher exited with status {watcher_code}.")
                 exit_code = watcher_code or 1
                 break
+
+            if worker_code is not None:
+                print(f"Local agent worker exited with status {worker_code}.")
+                worker = None
 
             if streamlit_code is not None:
                 exit_code = streamlit_code
@@ -127,6 +142,7 @@ def main():
         exit_code = 1
     finally:
         stop_process(streamlit, "Streamlit")
+        stop_process(worker, "local agent worker")
         stop_process(watcher, "document watcher")
 
     if shutdown_signal == signal.SIGINT:

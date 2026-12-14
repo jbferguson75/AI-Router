@@ -228,6 +228,7 @@ __marimo__/
 
 # Local application data
 chroma_db/
+agent_data/
 conversations.sqlite3*
 .file_hash_cache.json
 .index_status.json

@@ -2,7 +2,9 @@ import logging
 
 import streamlit as st
 
+from agent_store import AgentStore
 import conversation_store
+from daily_ui import daily_notice, render_daily_planners
 from orchestrator import (
     ask,
     approve_openai_request,
@@ -33,6 +35,56 @@ st.set_page_config(
     page_icon="🤖",
     layout="wide"
 )
+
+page = st.sidebar.radio("Page", ("Chat", "Agents", "Agent Status", "Today", "Tools"), horizontal=True, key="main_page")
+
+with st.sidebar:
+    daily_notice()
+
+if deleted_agent := st.session_state.pop("deleted_agent_notice", None):
+    st.success(deleted_agent)
+
+if page == "Today":
+    st.title("Today")
+    render_daily_planners(AgentStore())
+    st.stop()
+
+if page == "Agents":
+    from agent_ui import render_agents
+
+    render_agents()
+    st.stop()
+
+if page == "Agent Status":
+    from agent_status_ui import render_agent_status
+
+    render_agent_status(AgentStore())
+    st.stop()
+
+if page == "Tools":
+    from photo_deletion_ui import render_deletion_tool
+    from photo_location_review_ui import render_location_tool
+    from photo_people_backfill_ui import render_people_backfill
+    from photo_person_rename_ui import render_person_rename
+    from photo_visual_tag_tool_ui import render_visual_tag_tool
+    from rebuild_people_shortcuts_ui import render_shortcut_rebuild
+
+    st.title("Tools")
+    tool = st.selectbox("Tool", ("Photo deletion review", "Photo location review", "Rebuild People shortcuts",
+                                "Rename a person", "Backfill People names", "Generate photo tags"), key="selected_tool")
+    if tool == "Photo location review":
+        render_location_tool(AgentStore())
+    elif tool == "Rebuild People shortcuts":
+        render_shortcut_rebuild(AgentStore())
+    elif tool == "Rename a person":
+        render_person_rename(AgentStore())
+    elif tool == "Backfill People names":
+        render_people_backfill(AgentStore())
+    elif tool == "Generate photo tags":
+        render_visual_tag_tool(AgentStore())
+    else:
+        render_deletion_tool(AgentStore())
+    st.stop()
 
 # --------------------------------------------------
 # Session State
