@@ -7,7 +7,7 @@ import threading
 import time
 
 from agent_store import (
-    AgentStore, DATA_DIR, PHOTO_DELETION_PREFIX, PHOTO_LOCATION_REVIEW_PREFIX, PHOTO_PEOPLE_BACKFILL_PREFIX,
+    AgentStore, DATA_DIR, PHOTO_DELETION_PREFIX, PHOTO_HISTORY_IMPORT, PHOTO_LOCATION_REVIEW_PREFIX, PHOTO_PEOPLE_BACKFILL_PREFIX,
     PHOTO_PEOPLE_SYNC, PHOTO_PERSON_RENAME_PREFIX,
     PHOTO_SHORTCUT_REBUILD, PHOTO_SHORTCUT_SYNC, PHOTO_VISUAL_TAG_PREFIX,
     TOOL_QUEUE_ID, WORKER_LOCK_NAME,
@@ -26,6 +26,7 @@ POLL_SECONDS = 5
 
 
 def scan_agents(store, templates):
+    store.clear_recorded_photo_jobs()
     eligible = []
     for agent in store.agents():
         if not agent["enabled"]:
@@ -72,6 +73,10 @@ def process_next(store, templates, eligible):
             from photo_visual_tag_tool import VisualTagTool
 
             status, result = VisualTagTool(store).process(job)
+        elif job["item"] == PHOTO_HISTORY_IMPORT:
+            from photo_history_import import PhotoHistoryImport
+
+            status, result = PhotoHistoryImport(store).process(job)
         else:
             template = PhotoDeletionReview(store) if deletion else templates[agent["kind"]]
             status, result = template.process(agent, job)

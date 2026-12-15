@@ -60,13 +60,13 @@ def render_agents():
         st.error(agent["error"])
     st.button("Refresh status")
     counts = store.counts(agent_id, include_deletion=False)
-    for column, label, count in zip(
-        st.columns(4),
-        ("Queued", "Needs review", "Completed", "Failed"),
-        (counts.get("queued", 0) + counts.get("running", 0), counts.get("review", 0),
-         counts.get("done", 0), counts.get("failed", 0)),
-    ):
-        column.metric(label, count)
+    with st.grid(5, min_column_width=120):
+        st.metric("Queued", counts.get("queued", 0) + counts.get("running", 0))
+        st.metric("Needs review", counts.get("review", 0))
+        st.metric("Completed", counts.get("done", 0))
+        st.metric("Already recorded", store.recorded_photo_count(agent),
+                  help="Files in this input folder recorded in the shared archive history, excluding files completed by this agent.")
+        st.metric("Failed", counts.get("failed", 0))
     if waiting := counts.get("location_wait", 0):
         st.caption(f"{waiting} waiting for a nearby location to be named in Review.")
 
@@ -520,15 +520,15 @@ def render_photo_reset(store, agent):
     notice_key = f"photo_reset_notice_{agent_id}"
     notice = st.session_state.pop(notice_key, None)
     if notice is not None:
-        st.success(f"Cleared {notice} photo jobs. The next scan will rediscover photos in the input folder.")
+        st.success("Reset processing history for this input and archive. The next scan will rediscover its photos.")
     if st.button("Reset processing history", key=f"reset_photo_history_{agent_id}"):
         st.session_state[confirmation_key] = True
     if not st.session_state.get(confirmation_key):
         return
 
     st.warning(
-        "This clears the selected organizer’s job history and pending reviews. It keeps enrolled "
-        "people, settings, and photo files. Sorting the same photos again can create duplicate copies."
+        "This clears this organizer’s jobs and the shared processing history for files in its input folder "
+        "and subfolders for this archive. Sorting those photos again can create duplicate copies."
     )
     if agent["settings"].get("recycle_originals"):
         st.caption("Recycling is enabled. The organizer can recycle originals after processing them again.")

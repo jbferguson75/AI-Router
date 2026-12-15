@@ -32,10 +32,12 @@ def render_delete_agent(store, agent, selection_key, label=None, *, button_conta
 
     name = label or agent["name"]
     st.text(f"Delete {name}?")
-    st.warning(
-        "This permanently removes the agent, its settings, and its processing history. "
-        "Existing files and mailbox contents stay where they are."
-    )
+    if agent["kind"] == "photo":
+        st.warning("This removes the organizer, its settings, and its job queue. "
+                   "Completed photo and video history stays available to organizers using the same archive.")
+    else:
+        st.warning("This permanently removes the agent, its settings, and its processing history. "
+                   "Existing files and mailbox contents stay where they are.")
     extra = {
         "photo": "All photo agents share the saved people, face references, and GPS places.",
         "mail": "This also removes its locally saved mailbox connection.",

@@ -117,6 +117,8 @@ class PhotoAgentTests(unittest.TestCase):
                      self.source / "camera.heif": heic[:8] + b"mif1" + heic[12:]}
         for path, data in originals.items():
             path.write_bytes(data)
+            modified = datetime(2010, 1, 2, 12).timestamp()
+            os.utime(path, (modified, modified))
         with patch("photo_agent.time.time", return_value=time.time() + 10):
             scan_agents(self.store, self.templates)
         with patch("photo_agent.recycle_source") as recycle:
@@ -132,6 +134,7 @@ class PhotoAgentTests(unittest.TestCase):
             original = originals[source]
             copy, person_link = map(Path, job["result"]["outputs"])
             self.assertEqual(source.read_bytes(), original)
+            self.assertEqual(copy.stat().st_mtime_ns, source.stat().st_mtime_ns)
             self.assertEqual(copy.parent, self.output / "2009" / "Locations" / "Denver, Colorado")
             self.assertEqual(person_link.parent, self.output / "2009" / "People" / "Maya")
             self.assertEqual(copy.suffix, ".jpg")
@@ -255,13 +258,12 @@ class PhotoAgentTests(unittest.TestCase):
                 self.assertEqual(keywords(primary), expected)
         self.assertIn(("Maya Chen", [1, 0]), self.organizer.gallery.reference_snapshot()[1])
 
-    def test_name_uses_the_creation_date_when_capture_metadata_is_missing(self):
+    def test_name_uses_date_modified_when_capture_metadata_is_missing(self):
         self.store.update_agent(self.agent_id, True, self.settings | {"automatic": True})
         self.organizer.gallery.set_name_from_date("maya", "Maya Jones", date(2026, 6, 20))
-        self.add_photo(b"Maya")
-        with patch("photo_agent.file_creation_date", return_value=date(2026, 6, 19)):
-            self.assertTrue(self.process())
-            self.assertTrue(self.process())
+        self.add_photo(b"Maya", modified=datetime(2026, 6, 19, 12).timestamp())
+        self.assertTrue(self.process())
+        self.assertTrue(self.process())
         self.assertTrue((self.output / "2026" / "People" / "Maya" / "test.jpg").is_file())
 
     def test_existing_year_boundary_migrates_once_and_can_be_moved(self):
@@ -474,11 +476,9 @@ class PhotoAgentTests(unittest.TestCase):
         decision = photo_decision(agent, job["result"], [])
         self.store.transition(job["id"], "review", "queued", decision)
         self.assertTrue(self.process())
-        year = file_creation_year(photo.stat())
-        if os.name == "nt":
-            self.assertNotEqual(year, 2000)
-        copy, = (self.output / str(year) / "Locations" / "Unknown").glob("*.jpg")
+        copy, = (self.output / "2000" / "Locations" / "Unknown").glob("*.jpg")
         self.assertEqual(copy.read_bytes(), photo.read_bytes())
+        self.assertEqual(copy.stat().st_mtime_ns, photo.stat().st_mtime_ns)
 
         # OneDrive and other sync clients can change timestamps without editing the image.
         older = time.time() - 20

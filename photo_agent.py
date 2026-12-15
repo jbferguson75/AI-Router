@@ -13,8 +13,8 @@ import unicodedata
 from uuid import uuid4
 from xml.etree import ElementTree
 
-from agent_store import PHOTO_PEOPLE_SYNC, PHOTO_SHORTCUT_SYNC
-from media_dates import capture_day, file_creation_date, file_creation_year, photo_capture_date
+from agent_store import PHOTO_PEOPLE_SYNC, PHOTO_SHORTCUT_SYNC, photo_path_key, photo_version_key
+from media_dates import capture_day, file_creation_year, file_modified_date, photo_capture_date
 from photo_faces import FaceModels, atomic_write
 from photo_image import HEIF_EXTENSIONS, capture_exif, heif_to_jpeg
 from photo_locations import (
@@ -849,6 +849,7 @@ class PhotoOrganizer:
         if not root.is_dir() or root.resolve() != root:
             raise ValueError("The input folder is unavailable.")
         self.gallery.refresh_reviews(agent["id"])
+        processed = self.store.photo_history(agent["settings"]["output"], root)
         cutoff = time.time() - 3
 
         def scan_error(error):
@@ -868,7 +869,9 @@ class PhotoOrganizer:
                 except FileNotFoundError:
                     continue
                 if max(stat.st_mtime, stat.st_ctime) <= cutoff and path.is_file():
-                    yield str(path), version(stat)
+                    revision = version(stat)
+                    if (photo_path_key(path), photo_version_key(revision)) not in processed:
+                        yield str(path), revision
 
     def process(self, agent, job):
         result = job["result"]
@@ -880,6 +883,9 @@ class PhotoOrganizer:
         keep_heif_original = extension in HEIF_EXTENSIONS
         if not keep_heif_original and result and result.get("recycle_pending"):
             return self.finish_recycling(agent, job, result)
+        archive = agent["settings"]["output"]
+        if self.store.has_processed_photo(archive, job["item"], version=job["version"]):
+            return "skipped", {"note": "This file is in the archive’s processing history."}
         try:
             if extension in VIDEO_EXTENSIONS:
                 return self.copy_video(agent, job)
@@ -920,7 +926,8 @@ class PhotoOrganizer:
                     "linked_outputs": True, "recycle_pending": recycling,
                 }
 
-            if self.store.completed_version(agent["id"], job["item"], digest):
+            if (self.store.completed_version(agent["id"], job["item"], digest)
+                    or self.store.has_processed_photo(archive, job["item"], digest=digest)):
                 return "skipped", {"note": "This photo's contents were already processed."}
 
             review_again = bool(result and result.get("review_again"))
@@ -988,7 +995,7 @@ class PhotoOrganizer:
     @staticmethod
     def photo_date(agent, job, data):
         _, stat = checked_source(agent, job)
-        return capture_day(photo_capture_date(data)) or file_creation_date(stat)
+        return capture_day(photo_capture_date(data)) or file_modified_date(stat)
 
     def sync_people_folders(self, agent, result):
         root = Path(agent["settings"]["output"])
@@ -1106,7 +1113,8 @@ class PhotoOrganizer:
             if staged.stat().st_size != stat.st_size:
                 raise StalePhoto("The video changed while it was being read.")
             source_hash = digest.hexdigest()
-            if self.store.completed_version(agent["id"], job["item"], source_hash):
+            if (self.store.completed_version(agent["id"], job["item"], source_hash)
+                    or self.store.has_processed_photo(root, job["item"], digest=source_hash)):
                 return "skipped", {"note": "This video's contents were already processed."}
 
             year = file_creation_year(stat)
@@ -1249,7 +1257,8 @@ class PhotoOrganizer:
                 raise ValueError(f"The output already contains a different file: {filename}")
             if primary is None:
                 if current_hash != output_hash:
-                    atomic_write(target, tagged)
+                    _, source_stat = checked_source(agent, job)
+                    atomic_write(target, tagged, modified_ns=source_stat.st_mtime_ns)
                 if sidecar is not None and (not metadata.exists() or metadata.read_bytes() != sidecar):
                     atomic_write(metadata, sidecar)
                 primary = target

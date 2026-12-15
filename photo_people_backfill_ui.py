@@ -6,6 +6,7 @@ from pathlib import Path
 import streamlit as st
 
 from folder_picker import PICKER_KEY, folder_field, render_folder_picker
+from media_dates import file_modified_date
 from photo_deletion_ui import display_path, render_candidate
 from photo_people_backfill import PeopleBackfill, READY, REVIEW, SKIPPED
 from tool_progress_ui import render_tool_progress
@@ -97,8 +98,15 @@ def review_missing_date(tool, scan, root):
     job = jobs[choice]
     visible = render_candidate(root, job["result"], "Photo with missing capture date")
     st.text(f"Current person tags · {', '.join(job['result']['before']) or 'None'}")
-    capture = st.date_input("Date this photo was taken", value=None, min_value=date.min, max_value=date.max,
-                            key=f"people_backfill_date_{choice}")
+    suggested_date = None
+    if visible:
+        try:
+            suggested_date = file_modified_date(Path(job["result"]["path"]).stat())
+        except (OSError, OverflowError, ValueError):
+            pass
+    capture = st.date_input("Date this photo was taken", value=suggested_date, min_value=date.min, max_value=date.max,
+                            key=f"people_backfill_date_{choice}",
+                            help="The suggested date comes from the photo’s Date modified. You can change it before confirming.")
     if capture:
         preferred, aliases = tool.gallery.names_for_date(scan["result"]["person"], capture.isoformat())
         st.caption(f"Proposed person tags · {', '.join([preferred, *aliases])}")

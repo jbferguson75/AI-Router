@@ -1,6 +1,7 @@
 """Local face detection and matching using the OpenCV Zoo ONNX models."""
 
 import hashlib
+import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.request import urlopen
@@ -34,12 +35,14 @@ def install_models():
         atomic_write(target, data)
 
 
-def atomic_write(path, data):
+def atomic_write(path, data, *, modified_ns=None):
     temp_path = None
     try:
         with NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
             temp_path = Path(temporary.name)
             temporary.write(data)
+        if modified_ns is not None:
+            os.utime(temp_path, ns=(temp_path.stat().st_atime_ns, modified_ns))
         temp_path.replace(path)
     finally:
         if temp_path is not None:

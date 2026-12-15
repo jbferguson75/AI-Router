@@ -63,6 +63,7 @@ if page == "Agent Status":
 
 if page == "Tools":
     from photo_deletion_ui import render_deletion_tool
+    from photo_history_import_ui import render_photo_history_import
     from photo_location_review_ui import render_location_tool
     from photo_people_backfill_ui import render_people_backfill
     from photo_person_rename_ui import render_person_rename
@@ -71,7 +72,8 @@ if page == "Tools":
 
     st.title("Tools")
     tool = st.selectbox("Tool", ("Photo deletion review", "Photo location review", "Rebuild People shortcuts",
-                                "Rename a person", "Backfill People names", "Generate photo tags"), key="selected_tool")
+                                "Rename a person", "Backfill People names", "Generate photo tags",
+                                "Rebuild photo processing history"), key="selected_tool")
     if tool == "Photo location review":
         render_location_tool(AgentStore())
     elif tool == "Rebuild People shortcuts":
@@ -82,6 +84,8 @@ if page == "Tools":
         render_people_backfill(AgentStore())
     elif tool == "Generate photo tags":
         render_visual_tag_tool(AgentStore())
+    elif tool == "Rebuild photo processing history":
+        render_photo_history_import(AgentStore())
     else:
         render_deletion_tool(AgentStore())
     st.stop()

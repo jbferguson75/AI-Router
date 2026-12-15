@@ -6,7 +6,7 @@ import streamlit as st
 
 
 @st.fragment(run_every="2s")
-def render_tool_progress(store, job_id, label, *, group=None):
+def render_tool_progress(store, job_id, label, *, group=None, rendered_status=None):
     counts, running = {}, None
     awaiting_review = 0
     with store.connect() as db:
@@ -32,6 +32,9 @@ def render_tool_progress(store, job_id, label, *, group=None):
             current = db.execute(f"SELECT * FROM jobs WHERE agent_id = ? AND {condition} AND status = 'running' LIMIT 1",
                                  args).fetchone()
             running = store.decode_job(current) if current else None
+
+    if rendered_status in ("queued", "running") and job["status"] in ("done", "failed"):
+        st.rerun()
 
     if job["status"] == "queued":
         st.caption(f"{label} queued")

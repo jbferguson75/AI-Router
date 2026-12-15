@@ -95,7 +95,7 @@ can finish. Use **Refresh status** for the current worker and job status.
 To remove an agent, select **Delete agent** on **Agent Status** or in the agent’s **Settings**.
 Confirm with **Permanently delete agent**. This removes the agent’s local settings and history,
 including its saved mailbox connection or planner checklist where applicable. The shared People
-gallery and location lookup are available to the remaining photo agents. If a job is running,
+gallery, location lookup, and completed photo history are available to the remaining photo agents. If a job is running,
 pause the agent in **Settings**, wait for that job to finish, and try again.
 
 ### Access AI Router over Tailscale
@@ -158,8 +158,10 @@ On macOS or Linux, use `./.venv/bin/python` for the same commands.
    across devices. Use **Activity** to inspect output paths or retry failed jobs.
 
 The agent recognizes JPG, PNG, WebP, BMP, TIFF, HEIC, and HEIF files up to 64 MiB. Each year has `Locations`,
-`People`, and `Videos` folders. The organizer uses the capture year from metadata, then the source
-file's creation year. On filesystems where creation time is unavailable, it uses the last modified year.
+`People`, and `Videos` folders. For photos, the organizer uses the capture year from metadata and falls
+back to the original file’s Date modified. New archive copies preserve the original’s Date modified,
+including when converting HEIC or HEIF to JPEG. For videos, the organizer falls back to the original
+file’s creation year when available.
 HEIC and HEIF inputs are exported as JPEGs using `pillow-heif`. The organizer verifies the capture
 date and GPS metadata on the final JPEG and always keeps the original HEIC or HEIF file. For a
 multi-image input, it exports the primary image and keeps the full original.
@@ -204,13 +206,19 @@ copied as-is. Install [ExifTool](https://exiftool.org/install.html) on `PATH`, o
 the portable `exiftool.exe` and its accompanying `exiftool_files` folder in
 `agent_data/tools/exiftool/`. Copy and tagging details appear in **Activity**.
 
-The worker records results in SQLite and skips completed media on later scans, including when a
-file at the same path only changes timestamps. SQLite state, reference embeddings, and model files
-are stored in the ignored `agent_data/` directory.
+The worker records completed photo and video files in a shared SQLite history keyed by the source
+path and organized archive. Deleting a photo organizer removes its job queue. Its completed file
+records carry forward to other photo organizers using the same archive. For example, after using
+separate agents to process yearly OneDrive folders, create one agent pointing to their parent
+folder and use the same organized archive. Files with the same recorded size and modification time
+can be skipped without opening their contents, including cloud-only originals. Worker scans and
+history rebuilds clear queued jobs that match the shared history as a batch. The photo agent shows
+**Already recorded** next to **Completed** for files in its input folder recorded by another agent
+or a history rebuild.
 
 To rescan photos with the same organizer, open **Settings**, select **Reset processing history**,
-and confirm with **Clear photo history**. This clears that organizer’s jobs and pending reviews.
-It keeps shared people, face references and places, settings, and existing copies.
+and confirm with **Clear photo history**. This clears that organizer’s jobs and pending reviews and
+the shared processing history for its input folder and subfolders in that archive.
 Sorting the same photos again can create duplicate copies in the output folder.
 
 ### Use different names before and after a date
@@ -219,7 +227,7 @@ In **Agents → Photos → People**, select the person and open **Name changes b
 Enter the earlier name, the new name, and the effective date of the change. Both names share face
 references. Each new export uses the name in effect on the capture date for its People folder and
 main tag, and adds applicable earlier names as searchable tags. Photos from a single year can appear
-under different People names. The organizer uses the file’s creation date when capture metadata is
+under different People names. The organizer uses the file’s Date modified when capture metadata is
 unavailable. Saved year rules start on January 1 of that year. Select a saved change to move it to the
 actual date. These rules apply to future exports.
 
@@ -236,6 +244,7 @@ local worker. Enabled organizers continue to handle their own watched folders.
 | [**Rename a person**](#correct-a-persons-name) | Fix a person’s spelling in an existing folder and update shared face labels. |
 | [**Backfill People names**](#backfill-people-names-by-capture-date) | Preview and apply a dated name history to organized photos. |
 | [**Generate photo tags**](#tag-a-photo-backlog-on-demand) | Add local model-generated descriptive tags to photos in a folder. |
+| [**Rebuild photo processing history**](#restore-photo-processing-history) | Recover missing history from source and organized filenames without opening photos. |
 
 The status panel reports the current phase and shows counts or a progress bar as work is completed.
 Use **Refresh status** to reload review queues, results, or retry controls. Settings, work queues,
@@ -271,9 +280,9 @@ spelling resolves to that person when reading prior records. New exports use the
 ### Backfill People names by capture date
 
 For photos already organized, use **Tools → Backfill People names**. Select the person and the
-archive, year, or location folder, then select **Preview changes**. Review each matched photo with
-a missing capture date and enter its date or skip it. The preview lists the current and proposed
-person tags and People shortcut paths. **Apply previewed changes** writes the tags and relocates the
+archive, year, or location folder, then select **Preview changes**. For each matched photo with no
+capture date, confirm or edit its suggested Date modified, or skip it. The preview lists the current
+and proposed person tags and People shortcut paths. **Apply previewed changes** writes the tags and relocates the
 verified People entries. The full photos stay in their existing Locations folders, and the tool uses
 the saved name history without editing it.
 
@@ -334,6 +343,17 @@ tagged copies to a separate folder. The command skips files with hard links duri
 to preserve those links. It can read those files when you specify `--output`.
 
 On macOS or Linux, use `./.venv/bin/python photo_backlog.py` with the same arguments.
+
+### Restore photo processing history
+
+Open **Tools → Rebuild photo processing history**. Choose the originals folder and the organized
+archive you plan to use with the photo agent. Select **Preview filename matches**, then **Save
+matched history** if the folder choices and matches are right. The tool lists filenames and reads
+file properties. It uses uniquely matching names, including supported HEIC-to-JPEG conversions
+and older job-suffixed names. Photos with ambiguous names stay eligible for normal processing.
+When names repeat across years, preview one source year folder at a time and enter its **Archive
+year** to narrow the match. Saved matches record the original file’s current size and modification
+time. An edited original remains eligible for processing.
 
 ## Email organizer
 

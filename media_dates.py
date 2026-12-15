@@ -1,4 +1,4 @@
-"""Choose the output year from capture metadata or the source file's creation time."""
+"""Read capture and filesystem dates for media organization."""
 
 from datetime import date, datetime
 import os
@@ -53,3 +53,7 @@ def file_creation_date(stat):
 
 def file_creation_year(stat):
     return file_creation_date(stat).year
+
+
+def file_modified_date(stat):
+    return datetime.fromtimestamp(stat.st_mtime).date()

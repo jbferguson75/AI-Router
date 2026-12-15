@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 import os
 from pathlib import Path
 
@@ -43,6 +43,8 @@ def test_gui_previews_backfill_and_requires_manual_date_review(tmp_path):
     earlier = photo(year, "earlier.jpg", ["Anna Goff", "garden"], "2026:06:19 12:00:00")
     later = photo(year, "later.jpg", ["Anna Ferguson"], "2026:06:20 12:00:00")
     undated = photo(year, "manual.jpg", ["Anna Goff"])
+    modified = datetime(2026, 6, 21, 12).timestamp()
+    os.utime(undated, (modified, modified))
     skip = photo(year, "skip.jpg", ["Anna Goff"])
     unrelated = photo(year, "other.jpg", ["Jordan"])
     correct = photo(year, "correct.jpg", ["Anna Ferguson", "party"], "2026:06:16 12:00:00")
@@ -71,6 +73,7 @@ def test_gui_previews_backfill_and_requires_manual_date_review(tmp_path):
     assert all(path.read_bytes() == data for path, data in original.items())
     assert shortcut_target(earlier_link) == earlier
 
+    assert app.date_input[0].value == date(2026, 6, 21)
     app.date_input[0].set_value(date(2026, 5, 3))
     next(button for button in app.button if button.label == "Use this date").click().run()
     next(button for button in app.button if button.label == "Skip this photo").click().run()
